@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Meu Acervo — Gerenciador de Leituras</title>
+
+  <!-- PWA & Mobile App Metadata -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2C241D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Tipografia Editorial (Inter + Merriweather) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              serif: ['Merriweather', 'Georgia', 'serif'],
+            },
+            colors: {
+              gr: {
+                bg: '#FAF8F5',
+                surface: '#FFFFFF',
+                brown: '#2C241D',
+                brownLight: '#5C4E42',
+                teal: '#0F6E66',
+                tealHover: '#0A544E',
+                border: '#EAE3D9',
+                tag: '#EFEAE2',
+                text: '#1F1B18',
+                muted: '#6E655D'
+              }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- Lucide Icons (com fallback seguro se offline) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- ZXing (Leitor de Código de Barras ISBN por câmera) -->
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+  <!-- Estilos offline e Tema Escuro -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="bg-gr-bg text-gr-text min-h-screen pb-28">
+
+  <!-- Barra Discreta de Modo Offline -->
+  <div id="offlineBanner" class="hidden bg-amber-600 text-white text-[11px] font-semibold px-4 py-1.5 text-center flex items-center justify-center gap-1.5">
+    <i data-lucide="wifi-off" class="w-3.5 h-3.5 shrink-0"></i>
+    <span>Modo Offline ativo — seus livros e alterações estão salvos localmente no celular.</span>
+  </div>
+
+  <!-- =====================================================================
+       CABEÇALHO LIMPO (COM FOTO DE PERFIL OU INICIAL DA CONTA)
+       ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-gr-bg/95 backdrop-blur-md border-b border-gr-border/80">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center gap-2.5">
+      <button type="button" onclick="openBackupSyncModal()" id="headerProfileAvatarBtn" class="w-9 h-9 rounded-full bg-gr-brown text-white flex items-center justify-center font-sans font-bold text-sm shrink-0 shadow-2xs overflow-hidden border border-gr-border transition hover:opacity-90" title="Perfil da Conta">
+        <i data-lucide="user" class="w-4 h-4"></i>
+      </button>
+
+      <div class="relative flex-1">
+        <i data-lucide="search" class="w-4 h-4 text-gr-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Buscar livro, autor, série..."
+          class="w-full bg-white text-gr-text placeholder-gr-muted text-sm rounded-full pl-9 pr-4 py-2 border border-gr-border focus:outline-none focus:border-gr-teal transition"
+        />
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="toggleDarkMode()" id="btnDarkModeToggle" class="bg-white hover:bg-gr-tag border border-gr-border text-gr-brown w-9 h-9 rounded-full flex items-center justify-center transition" title="Alternar Tema Escuro">
+          <i data-lucide="moon" id="darkModeIcon" class="w-4 h-4 text-gr-brown"></i>
+        </button>
+        <button type="button" onclick="openBackupSyncModal()" id="headerUserAccountBtn" class="relative bg-white hover:bg-gr-tag border border-gr-border text-gr-brown h-9 px-2.5 rounded-full flex items-center gap-1.5 transition" title="Conta Google, Drive e Sincronização">
+          <span id="headerUserAvatarWrap" class="w-5 h-5 rounded-full bg-teal-50 text-gr-teal flex items-center justify-center overflow-hidden shrink-0 font-bold text-[10px]">
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          </span>
+          <span id="headerUserNameLabel" class="text-[11px] font-semibold text-gr-brown max-w-[72px] truncate hidden sm:inline">Conta</span>
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-gr-teal absolute top-1 right-1"></span>
+        </button>
+        <button type="button" onclick="openGoodreadsImportModal()" class="bg-white hover:bg-gr-tag border border-gr-border text-gr-brown h-9 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition" title="Importar Goodreads, LibraryThing ou Kindle">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-gr-teal"></i>
+          <span class="hidden sm:inline">Importar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       CONTEÚDO PRINCIPAL
+       ===================================================================== -->
+  <main class="max-w-2xl mx-auto px-4 pt-3">
+
+    <!-- ABA 1: MINHA ESTANTE -->
+    <section id="view-library" class="space-y-3">
+      <!-- Abas de Situação / Visualização -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" onclick="setStatusFilter('all')" data-status="all" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gr-brown text-white transition flex items-center gap-1.5">
+          <span>Todos</span> <span id="count-all" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('reading')" data-status="reading" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <span>Lendo</span> <span id="count-reading" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('to-read')" data-status="to-read" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <span>Para Ler</span> <span id="count-to-read" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('read')" data-status="read" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <span>Lidos</span> <span id="count-read" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('shelf-only')" data-status="shelf-only" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <span>Na Estante</span> <span id="count-shelf-only" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('abandoned')" data-status="abandoned" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <span>Abandonados</span> <span id="count-abandoned" class="opacity-75">0</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('series')" data-status="series" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          <span>Séries</span>
+        </button>
+        <button type="button" onclick="setStatusFilter('covers')" data-status="covers" class="status-tab-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gr-tag text-gr-brown transition flex items-center gap-1.5">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span>Capas</span>
+        </button>
+      </div>
+
+      <!-- Barra Compacta: Filtros, Ordenação e Seleção em Lote -->
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" onclick="openFilterBottomSheet()" class="bg-white hover:bg-gr-tag border border-gr-border text-gr-brown px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-gr-teal"></i>
+          <span>Filtros</span>
+          <span id="activeFilterBadge" class="hidden bg-gr-teal text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <select id="sortOrderSelect" onchange="setSortOrder(this.value)" class="flex-1 min-w-0 bg-white border border-gr-border text-gr-brown text-xs font-semibold rounded-full px-3 py-1.5 focus:outline-none focus:border-gr-teal">
+          <option value="recent">Mais recentes</option>
+          <option value="queue">Fila de leitura (#)</option>
+          <option value="title-asc">Título (A–Z)</option>
+          <option value="title-desc">Título (Z–A)</option>
+          <option value="author-asc">Autor (A–Z)</option>
+          <option value="pages-desc">Mais páginas</option>
+          <option value="pages-asc">Menos páginas</option>
+          <option value="rating-desc">Melhor avaliação</option>
+          <option value="read-date-desc">Data de conclusão</option>
+        </select>
+
+        <button type="button" onclick="runAutoFetchMissingCoversForLibrary()" id="btnAutoFetchMissingCovers" class="hidden bg-teal-50 hover:bg-teal-100 border border-gr-teal/30 text-gr-teal px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition shrink-0" title="Buscar capas faltantes automaticamente">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span id="btnAutoFetchCoversLabel">Capas</span>
+        </button>
+
+        <button type="button" onclick="toggleBatchSelectMode()" id="btnBatchToggle" class="bg-white hover:bg-gr-tag border border-gr-border text-gr-brown px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="check-square" class="w-3.5 h-3.5 text-gr-teal"></i>
+          <span>Selecionar</span>
+        </button>
+      </div>
+
+      <!-- Chips de Filtros Ativos -->
+      <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5"></div>
+
+      <!-- Barra de Atalhos Rápidos (Filtros Combinados Salvos) -->
+      <div id="savedFilterPresetsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+      <!-- Barra Flutuante de Edição em Lote -->
+      <div id="batchActionBar" class="hidden bg-gr-brown text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+        <div class="flex items-center gap-2 text-xs font-bold">
+          <span id="batchSelectedCount">0</span><span>selecionado(s)</span>
+          <button type="button" onclick="selectAllVisibleBooks()" class="underline text-amber-300 font-semibold ml-1">Marcar visíveis</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="openBatchEditModal()" class="bg-gr-teal text-white px-3 py-1.5 rounded-xl text-xs font-bold">Editar em Lote</button>
+          <button type="button" onclick="confirmDeleteAllBooks()" class="bg-red-600 text-white px-2.5 py-1.5 rounded-xl text-xs font-bold">Apagar todos</button>
+          <button type="button" onclick="toggleBatchSelectMode()" class="bg-white/15 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold">Sair</button>
+        </div>
+      </div>
+
+      <!-- Card Opcional: Relembrar Trechos (Revisão Periódica de Citações) -->
+      <div id="recallQuoteCardContainer"></div>
+
+      <!-- Listas e Visualizações -->
+      <div id="booksListContainer" class="space-y-2.5"></div>
+      <div id="coversGridContainer" class="hidden grid grid-cols-3 sm:grid-cols-4 gap-3"></div>
+      <div id="seriesGroupsContainer" class="hidden space-y-3"></div>
+
+      <!-- Estado Vazio -->
+      <div id="emptyStateBox" class="hidden bg-white rounded-3xl border border-gr-border p-8 text-center space-y-3 card-soft">
+        <div class="w-12 h-12 rounded-2xl bg-gr-tag text-gr-brown mx-auto flex items-center justify-center">
+          <i data-lucide="book-open" class="w-6 h-6 text-gr-teal"></i>
+        </div>
+        <h3 class="font-serif font-bold text-base text-gr-brown">Nenhum livro encontrado</h3>
+        <p class="text-xs text-gr-muted max-w-xs mx-auto leading-relaxed">
+          Toque em <strong>+ Novo Livro</strong> para cadastrar manualmente, buscar online ou importe seu acervo do Goodreads ou LibraryThing.
+        </p>
+      </div>
+    </section>
+
+    <!-- ABA 2: ESTATÍSTICAS DE LEITURA -->
+    <section id="view-stats" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl border border-gr-border p-4 space-y-3.5 card-soft">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-serif font-bold text-base text-gr-brown">Estatísticas de Leitura</h2>
+            <p class="text-[11px] text-gr-muted">Inclui todas as leituras e releituras concluídas</p>
+          </div>
+          <select id="statsYearSelect" onchange="renderStats()" class="bg-gr-bg border border-gr-border rounded-xl px-2.5 py-1.5 text-xs font-bold text-gr-brown"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-gr-bg p-1 rounded-xl border border-gr-border flex">
+            <button type="button" onclick="setStatsMetric('books')" id="btnMetricBooks" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-gr-brown text-white transition">Livros</button>
+            <button type="button" onclick="setStatsMetric('pages')" id="btnMetricPages" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-gr-brown transition">Páginas</button>
+          </div>
+          <div class="bg-gr-bg p-1 rounded-xl border border-gr-border flex">
+            <button type="button" onclick="setStatsPeriod('year')" id="btnPeriodYear" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-gr-teal text-white transition">Ano</button>
+            <button type="button" onclick="setStatsPeriod('quarter')" id="btnPeriodQuarter" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-gr-brown transition">Trim.</button>
+            <button type="button" onclick="setStatsPeriod('month')" id="btnPeriodMonth" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-gr-brown transition">Mês</button>
+          </div>
+        </div>
+
+        <div id="statsTotalSummary" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <div id="statsChartContainer" class="bg-white rounded-3xl border border-gr-border p-4 space-y-3 card-soft"></div>
+    </section>
+
+    <!-- ABA 3: DIÁRIO GLOBAL (CITAÇÕES, ANOTAÇÕES & ETIQUETAS) -->
+    <section id="view-journal" class="hidden space-y-3.5">
+      <div class="bg-white rounded-3xl border border-gr-border p-4 space-y-3 card-soft">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-serif font-bold text-base text-gr-brown">Diário de Leitura</h2>
+            <p id="globalJournalStatsSubtitle" class="text-[11px] text-gr-muted">Busque citações, anotações, livros, autores ou etiquetas</p>
+          </div>
+          <button type="button" onclick="toggleGlobalJournalComposer()" id="btnToggleGlobalComposer" class="bg-gr-teal hover:bg-gr-tealHover text-white font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Nova Nota</span>
+          </button>
+        </div>
+
+        <!-- Formulário Rápido para Nova Citação/Nota no Diário Global -->
+        <div id="globalJournalComposerBox" class="hidden bg-gr-bg p-3.5 rounded-2xl border border-gr-border space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-gr-brown">Registrar Citação ou Anotação</span>
+            <button type="button" onclick="toggleGlobalJournalComposer(false)" class="text-[11px] text-gr-muted underline">Fechar</button>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-gr-muted mb-1">Livro *</label>
+            <select id="globalComposerBookSelect" onchange="onGlobalComposerBookChange()" class="w-full bg-white rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-brown font-semibold"></select>
+          </div>
+          <div id="globalComposerReadingWrapper">
+            <label class="block text-[10px] font-bold text-gr-muted mb-1">Leitura específica (opcional)</label>
+            <select id="globalComposerReadingSelect" class="w-full bg-white rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-brown"></select>
+          </div>
+          <textarea id="globalComposerQuoteInput" rows="2" placeholder="Trecho citado ou destaque do livro..." class="w-full bg-white rounded-xl border border-gr-border p-2.5 text-xs"></textarea>
+          <input type="text" id="globalComposerNoteInput" placeholder="Sua reflexão ou comentário pessoal..." class="w-full bg-white rounded-xl border border-gr-border px-3 py-2 text-xs" />
+          <div>
+            <input type="text" id="globalComposerTagsInput" placeholder="Etiquetas (ex: #estilo, #referencia, #duvida, #personagem)" class="w-full bg-white rounded-xl border border-gr-border px-3 py-2 text-xs" />
+            <div id="globalComposerTagSuggestions" class="flex flex-wrap gap-1 mt-1.5"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" id="globalComposerPageInput" min="0" placeholder="Página (opcional)" class="bg-white rounded-xl border border-gr-border px-3 py-1.5 text-xs" />
+            <input type="date" id="globalComposerDateInput" class="bg-white rounded-xl border border-gr-border px-3 py-1.5 text-xs" />
+          </div>
+          <button type="button" onclick="submitGlobalJournalEntry()" class="w-full py-2 rounded-xl bg-gr-teal hover:bg-gr-tealHover text-white font-bold">Salvar no Diário</button>
+        </div>
+
+        <!-- Campo de Busca Global no Diário -->
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-gr-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            type="text"
+            id="globalJournalSearchInput"
+            oninput="setGlobalJournalSearch(this.value)"
+            placeholder="Pesquisar palavra-chave, trecho, livro, autor ou #tag..."
+            class="w-full bg-gr-bg text-gr-text placeholder-gr-muted text-xs rounded-full pl-9 pr-8 py-2.5 border border-gr-border focus:outline-none focus:border-gr-teal transition"
+          />
+          <button type="button" id="btnClearGlobalJournalSearch" onclick="clearGlobalJournalSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gr-muted hover:text-gr-brown text-xs font-bold">×</button>
+        </div>
+
+        <!-- Filtro de Tipo & Ordenação -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="setGlobalJournalTypeFilter('all')" data-jtype="all" class="jtype-filter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-bold bg-gr-brown text-white transition">Todos</button>
+            <button type="button" onclick="setGlobalJournalTypeFilter('quotes')" data-jtype="quotes" class="jtype-filter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold bg-gr-tag text-gr-brown transition">Citações</button>
+            <button type="button" onclick="setGlobalJournalTypeFilter('notes')" data-jtype="notes" class="jtype-filter-btn shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold bg-gr-tag text-gr-brown transition">Anotações</button>
+          </div>
+          <select id="globalJournalSortSelect" onchange="setGlobalJournalSort(this.value)" class="bg-gr-bg border border-gr-border text-gr-brown text-[11px] font-semibold rounded-full px-2.5 py-1 focus:outline-none focus:border-gr-teal shrink-0">
+            <option value="recent">Mais recentes</option>
+            <option value="oldest">Mais antigas</option>
+            <option value="book">Por livro (A–Z)</option>
+          </select>
+        </div>
+
+        <!-- Barra de Etiquetas (Tags) Personalizadas -->
+        <div id="globalJournalTagsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+      </div>
+
+      <!-- Lista Unificada de Resultados do Diário -->
+      <div id="globalJournalListContainer" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Botão Flutuante + Novo Livro -->
+  <button type="button" id="floatingAddBookBtn" onclick="openAddBookChoiceModal()" class="fixed right-4 bottom-20 z-30 bg-gr-teal hover:bg-gr-tealHover text-white font-bold text-xs px-4 py-3.5 rounded-full shadow-xl flex items-center gap-2 transition">
+    <i data-lucide="plus" class="w-4 h-4"></i>
+    <span>Novo Livro</span>
+  </button>
+
+  <!-- Barra de Navegação Inferior -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-gr-border">
+    <div class="max-w-2xl mx-auto flex">
+      <button type="button" onclick="switchBottomNav('library')" id="nav-library" class="flex-1 py-2.5 flex flex-col items-center gap-0.5 text-gr-teal font-bold text-[11px]">
+        <i data-lucide="library" class="w-5 h-5"></i>
+        <span>Estante</span>
+      </button>
+      <button type="button" onclick="switchBottomNav('journal')" id="nav-journal" class="flex-1 py-2.5 flex flex-col items-center gap-0.5 text-gr-muted font-semibold text-[11px]">
+        <i data-lucide="quote" class="w-5 h-5"></i>
+        <span>Diário</span>
+      </button>
+      <button type="button" onclick="switchBottomNav('stats')" id="nav-stats" class="flex-1 py-2.5 flex flex-col items-center gap-0.5 text-gr-muted font-semibold text-[11px]">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span>Estatísticas</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Raiz onde os modais são montados no boot -->
+  <div id="modalsRoot"></div>
+
+  <!-- Toast Discreto -->
+  <div id="toastNotification" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] hidden bg-gr-brown text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl max-w-[90vw] text-center"></div>
+
+  <!-- Lógica Modular do Aplicativo (ES Modules nativos) -->
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
