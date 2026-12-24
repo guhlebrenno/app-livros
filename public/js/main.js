@@ -66,13 +66,17 @@ import {
   applyAmazonSelectionToForm,
   closeAmazonSelectModal,
   openAmazonSelectModal,
+  copyPageExtractorBookmarklet,
   runAmazonOnlineSearch,
   runAutoFetchMissingCoversForLibrary,
+  runPageContentParse,
+  runPageUrlImport,
   saveAmazonEditionDirectly,
   selectAmazonEdition,
   setAmazonSearchProvider,
   startIsbnBarcodeScanner,
-  stopIsbnBarcodeScanner
+  stopIsbnBarcodeScanner,
+  switchOnlineModalTab
 } from './services/book-search.js';
 import {
   applyBatchEdit,
@@ -373,7 +377,11 @@ Object.assign(window, {
   openAmazonSelectModal,
   closeAmazonSelectModal,
   setAmazonSearchProvider,
+  copyPageExtractorBookmarklet,
   runAmazonOnlineSearch,
+  runPageContentParse,
+  runPageUrlImport,
+  switchOnlineModalTab,
   selectAmazonEdition,
   applyAmazonSelectionToForm,
   saveAmazonEditionDirectly,

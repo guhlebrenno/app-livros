@@ -18,6 +18,15 @@ import {
   updateCoverStorageStatsUI
 } from '../storage/covers-db.js';
 import { persistBookToCloud, persistBooksBatchToCloud } from './firebase-cloud.js';
+import {
+  extractHintsFromUrl,
+  fetchPageHtmlViaCorsProxy,
+  getBookExtractorBookmarkletCode,
+  getSiteLabel,
+  isSupportedBookPageUrl,
+  parseBookHtml,
+  parsePastedBookPageContent
+} from './page-importer.js';
 
 export function buildCleanBookSearchVariants({ title, author, isbn }) {
   const cleanIsbn = String(isbn || '').replace(/[^0-9Xx]/g, '');
@@ -268,11 +277,157 @@ export function openAmazonSelectModal() {
   document.getElementById('amazonSearchAuthorInput').value = document.getElementById('bookAuthorInput')?.value || '';
   document.getElementById('amazonSearchIsbnInput').value = document.getElementById('bookIsbnInput')?.value || '';
   document.getElementById('amazonSearchResultsBox').innerHTML = '';
+  const urlInp = document.getElementById('pageImportUrlInput');
+  if (urlInp) urlInp.value = '';
+  const contentInp = document.getElementById('pageImportContentInput');
+  if (contentInp) contentInp.value = '';
+  setPageImportStatus('', 'info');
+  switchOnlineModalTab('search');
   document.getElementById('amazonFieldSelectionBox')?.classList.add('hidden');
   document.getElementById('amazonModalFooter')?.classList.add('hidden');
   document.getElementById('amazonDirectLinkBanner')?.classList.add('hidden');
   document.getElementById('amazonSelectModal')?.classList.remove('hidden');
   refreshIcons();
+}
+
+export function switchOnlineModalTab(tab = 'search') {
+  const isPage = tab === 'page';
+  const searchPanel = document.getElementById('onlineSearchPanel');
+  const pagePanel = document.getElementById('onlinePageImportPanel');
+  const searchBtn = document.getElementById('onlineTab-search');
+  const pageBtn = document.getElementById('onlineTab-page');
+
+  if (searchPanel) searchPanel.classList.toggle('hidden', isPage);
+  if (pagePanel) pagePanel.classList.toggle('hidden', !isPage);
+  if (searchBtn) {
+    searchBtn.className = isPage
+      ? 'flex-1 pb-2 text-xs font-semibold border-b-2 border-transparent text-gr-muted'
+      : 'flex-1 pb-2 text-xs font-bold border-b-2 border-gr-teal text-gr-teal';
+  }
+  if (pageBtn) {
+    pageBtn.className = isPage
+      ? 'flex-1 pb-2 text-xs font-bold border-b-2 border-gr-teal text-gr-teal'
+      : 'flex-1 pb-2 text-xs font-semibold border-b-2 border-transparent text-gr-muted';
+  }
+  refreshIcons();
+}
+
+function setPageImportStatus(message, tone = 'info') {
+  const box = document.getElementById('pageImportStatusBox');
+  if (!box) return;
+  if (!message) {
+    box.className = 'hidden rounded-xl px-3 py-2 text-[11px] border';
+    box.textContent = '';
+    return;
+  }
+  const palette = tone === 'error'
+    ? 'bg-red-50 border-red-200 text-red-800'
+    : (tone === 'success'
+      ? 'bg-teal-50 border-gr-teal/30 text-gr-teal'
+      : (tone === 'warn'
+        ? 'bg-amber-50 border-amber-300 text-amber-900'
+        : 'bg-gr-bg border-gr-border text-gr-muted'));
+  box.className = `rounded-xl px-3 py-2 text-[11px] border ${palette}`;
+  box.textContent = message;
+}
+
+function renderAmazonSearchResultCards() {
+  const resultsBox = document.getElementById('amazonSearchResultsBox');
+  if (!resultsBox) return;
+  if (!Array.isArray(state.amazonSearchResults) || state.amazonSearchResults.length === 0) {
+    resultsBox.innerHTML = `<p class="text-center text-gr-muted py-6">Nenhuma edição encontrada. Tente simplificar o título, usar o botão Abrir Amazon ou a aba <strong>Ler Página / Link</strong>.</p>`;
+    return;
+  }
+  resultsBox.innerHTML = state.amazonSearchResults.map((ed, idx) => `
+    <div onclick="selectAmazonEdition(${idx})" class="bg-gr-bg hover:bg-gr-tag p-2.5 rounded-2xl border border-gr-border flex items-center gap-2.5 cursor-pointer transition">
+      ${getCoverThumbHtml(ed, 'w-10 h-14')}
+      <div class="min-w-0 flex-1">
+        <div class="text-[9px] font-bold text-gr-teal uppercase">${escapeHtml(ed.source)}${ed.series ? ` · ${escapeHtml(ed.series)}${ed.volume ? ` #${escapeHtml(ed.volume)}` : ''}` : ''}</div>
+        <div class="font-bold text-xs text-gr-brown truncate">${escapeHtml(ed.title)}</div>
+        <div class="text-[11px] text-gr-muted truncate">${escapeHtml(ed.author)}${ed.pages ? ` · ${ed.pages} págs` : ''}${ed.publisher ? ` · ${escapeHtml(ed.publisher)}` : ''}</div>
+      </div>
+    </div>
+  `).join('');
+  refreshIcons();
+}
+
+export async function runPageUrlImport() {
+  const rawUrl = String(document.getElementById('pageImportUrlInput')?.value || '').trim();
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+    setPageImportStatus('Cole um link válido começando com https:// (Goodreads, Amazon ou LibraryThing).', 'warn');
+    return;
+  }
+
+  const hints = extractHintsFromUrl(rawUrl);
+  const siteName = getSiteLabel(hints.site);
+  setPageImportStatus(`Tentando ler a página do ${siteName}...`, 'info');
+  const resultsBox = document.getElementById('amazonSearchResultsBox');
+  if (resultsBox) resultsBox.innerHTML = '';
+  document.getElementById('amazonFieldSelectionBox')?.classList.add('hidden');
+  document.getElementById('amazonModalFooter')?.classList.add('hidden');
+
+  // 1. Tenta baixar HTML via proxies CORS públicos
+  const html = await fetchPageHtmlViaCorsProxy(rawUrl);
+  if (html) {
+    const parsed = parseBookHtml(html, rawUrl);
+    if (parsed && parsed.title) {
+      state.amazonSearchResults = [parsed];
+      renderAmazonSearchResultCards();
+      selectAmazonEdition(0);
+      setPageImportStatus(`Dados extraídos com sucesso da página do ${parsed.source}! Revise os campos abaixo.`, 'success');
+      return;
+    }
+  }
+
+  // 2. Fallback: se a URL tinha ISBN/ASIN (ex.: Amazon), tenta buscar via APIs de livro
+  if (hints.isbn) {
+    setPageImportStatus(`O ${siteName} bloqueou a leitura direta da página, mas encontramos o ISBN/ASIN (${hints.isbn}) no link. Buscando nas APIs...`, 'warn');
+    const searchIsbnInp = document.getElementById('amazonSearchIsbnInput');
+    if (searchIsbnInp) searchIsbnInp.value = hints.isbn;
+    switchOnlineModalTab('search');
+    await runAmazonOnlineSearch();
+    return;
+  }
+
+  // 3. Orientação clara para colar HTML, texto ou usar o bookmarklet
+  setPageImportStatus(
+    `O ${siteName} bloqueou a leitura automática do link (comum por proteção anti-bot). Abra o livro no navegador e cole o código-fonte HTML (Ctrl+U → Ctrl+A → Ctrl+C), o texto da página ou use o Bookmarklet abaixo.`,
+    'warn'
+  );
+}
+
+export function runPageContentParse() {
+  const rawContent = String(document.getElementById('pageImportContentInput')?.value || '').trim();
+  const rawUrl = String(document.getElementById('pageImportUrlInput')?.value || '').trim();
+  if (!rawContent) {
+    setPageImportStatus('Cole o HTML, o texto da página ou o JSON do Bookmarklet antes de extrair.', 'warn');
+    return;
+  }
+
+  const parsed = parsePastedBookPageContent(rawContent, rawUrl);
+  if (!parsed || (!parsed.title && !parsed.isbn)) {
+    setPageImportStatus('Não consegui identificar os dados do livro nesse texto. Tente colar o HTML completo (Ctrl+U) ou usar o Bookmarklet.', 'error');
+    return;
+  }
+
+  state.amazonSearchResults = [parsed];
+  renderAmazonSearchResultCards();
+  selectAmazonEdition(0);
+  setPageImportStatus(`Dados extraídos de ${parsed.source}! Confira e clique em "Revisar no Formulário" ou "Salvar Direto no Acervo".`, 'success');
+}
+
+export function copyPageExtractorBookmarklet() {
+  const code = getBookExtractorBookmarkletCode();
+  const fallbackPrompt = () => {
+    window.prompt('Copie o código do Bookmarklet abaixo e salve como favorito:', code);
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(code)
+      .then(() => showToast('Bookmarklet copiado! Salve como favorito no navegador.'))
+      .catch(fallbackPrompt);
+  } else {
+    fallbackPrompt();
+  }
 }
 
 export function closeAmazonSelectModal() {
@@ -296,6 +451,14 @@ export async function runAmazonOnlineSearch() {
   const rawIsbnOrUrl = String(document.getElementById('amazonSearchIsbnInput')?.value || '').trim();
   const lang = document.getElementById('amazonSearchLangSelect')?.value || '';
   const resultsBox = document.getElementById('amazonSearchResultsBox');
+
+  if (isSupportedBookPageUrl(rawIsbnOrUrl)) {
+    const pageUrlInp = document.getElementById('pageImportUrlInput');
+    if (pageUrlInp) pageUrlInp.value = rawIsbnOrUrl;
+    switchOnlineModalTab('page');
+    await runPageUrlImport();
+    return;
+  }
 
   let cleanIsbn = rawIsbnOrUrl.replace(/[^0-9Xx]/g, '');
   if (cleanIsbn.length !== 10 && cleanIsbn.length !== 13) cleanIsbn = '';
@@ -392,24 +555,7 @@ export async function runAmazonOnlineSearch() {
   }
 
   state.amazonSearchResults = (await Promise.all(tasks)).flat().filter(x => x.title);
-  if (state.amazonSearchResults.length === 0) {
-    if (resultsBox) resultsBox.innerHTML = `<p class="text-center text-gr-muted py-6">Nenhuma edição encontrada. Tente simplificar o título ou usar o botão Abrir Amazon.</p>`;
-    return;
-  }
-
-  if (resultsBox) {
-    resultsBox.innerHTML = state.amazonSearchResults.map((ed, idx) => `
-      <div onclick="selectAmazonEdition(${idx})" class="bg-gr-bg hover:bg-gr-tag p-2.5 rounded-2xl border border-gr-border flex items-center gap-2.5 cursor-pointer transition">
-        ${getCoverThumbHtml(ed, 'w-10 h-14')}
-        <div class="min-w-0 flex-1">
-          <div class="text-[9px] font-bold text-gr-teal uppercase">${escapeHtml(ed.source)}</div>
-          <div class="font-bold text-xs text-gr-brown truncate">${escapeHtml(ed.title)}</div>
-          <div class="text-[11px] text-gr-muted truncate">${escapeHtml(ed.author)}${ed.pages ? ` · ${ed.pages} págs` : ''}${ed.publisher ? ` · ${escapeHtml(ed.publisher)}` : ''}</div>
-        </div>
-      </div>
-    `).join('');
-  }
-  refreshIcons();
+  renderAmazonSearchResultCards();
 }
 
 export function selectAmazonEdition(idx) {
@@ -418,6 +564,30 @@ export function selectAmazonEdition(idx) {
   state.selectedAmazonEdition = ed;
   document.getElementById('lblImpPages').textContent = ed.pages ? `Páginas (${ed.pages})` : 'Páginas';
   document.getElementById('lblImpIsbn').textContent = ed.isbn ? `ISBN (${ed.isbn})` : 'ISBN';
+
+  const seriesRow = document.getElementById('impFieldSeriesRow');
+  const seriesLbl = document.getElementById('lblImpSeries');
+  if (seriesRow && seriesLbl) {
+    if (ed.series) {
+      seriesLbl.textContent = `Série (${ed.series}${ed.volume ? ` #${ed.volume}` : ''})`;
+      seriesRow.classList.remove('hidden');
+      const chk = document.getElementById('impFieldSeries');
+      if (chk) chk.checked = true;
+    } else {
+      seriesRow.classList.add('hidden');
+    }
+  }
+
+  const productLink = document.getElementById('amazonSelectedProductLink');
+  if (productLink) {
+    if (ed.sourceUrl) {
+      productLink.href = ed.sourceUrl;
+      productLink.classList.remove('hidden');
+    } else {
+      productLink.classList.add('hidden');
+    }
+  }
+
   document.getElementById('amazonFieldSelectionBox')?.classList.remove('hidden');
   document.getElementById('amazonModalFooter')?.classList.remove('hidden');
   refreshIcons();
@@ -442,6 +612,9 @@ export function applyAmazonSelectionToForm() {
     state.formSeriesRowsState = [{ name: state.pendingSeriesForOnlineImport, volume: '1', readingOrder: '1' }];
     appHooks.renderFormSeriesRows();
     state.pendingSeriesForOnlineImport = '';
+  } else if (document.getElementById('impFieldSeries')?.checked && ed.series) {
+    state.formSeriesRowsState = [{ name: ed.series, volume: ed.volume || '', readingOrder: ed.volume || '' }];
+    appHooks.renderFormSeriesRows();
   }
 
   closeAmazonSelectModal();
@@ -467,13 +640,15 @@ export async function saveAmazonEditionDirectly() {
     status: 'to-read',
     shelves: [],
     impressions: [],
-    dataSource: 'online',
+    dataSource: ed.site && ed.site !== 'unknown' ? ed.site : 'online',
     createdAt: now,
     updatedAt: now
   };
   if (state.pendingSeriesForOnlineImport) {
     addSeriesToBook(bookObj, { name: state.pendingSeriesForOnlineImport, volume: '1', readingOrder: '1' });
     state.pendingSeriesForOnlineImport = '';
+  } else if (document.getElementById('impFieldSeries')?.checked && ed.series) {
+    addSeriesToBook(bookObj, { name: ed.series, volume: ed.volume || '', readingOrder: ed.volume || '' });
   }
   state.books.unshift(bookObj);
   await persistBookToCloud(bookObj);

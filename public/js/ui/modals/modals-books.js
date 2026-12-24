@@ -296,85 +296,143 @@ export function getBookModalsHtml() {
     <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-3xl border border-gr-border flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-gr-border flex items-center justify-between">
         <div>
-          <h2 class="font-serif font-bold text-base text-gr-brown">Pesquisa Online &amp; Amazon BR</h2>
-          <p class="text-[11px] text-gr-muted">Prioridade para edições em português na Amazon Brasil e BrasilAPI (CBL)</p>
+          <h2 class="font-serif font-bold text-base text-gr-brown">Pesquisa Online &amp; Páginas</h2>
+          <p class="text-[11px] text-gr-muted">Busque por APIs ou leia dados direto do Goodreads, Amazon e LibraryThing</p>
         </div>
         <button type="button" onclick="closeAmazonSelectModal()" class="p-1.5 rounded-full hover:bg-gr-tag text-gr-muted">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
+      <div class="px-4 pt-2.5 border-b border-gr-border flex gap-2 bg-white">
+        <button type="button" id="onlineTab-search" onclick="switchOnlineModalTab('search')" class="flex-1 pb-2 text-xs font-bold border-b-2 border-gr-teal text-gr-teal">Pesquisar Online</button>
+        <button type="button" id="onlineTab-page" onclick="switchOnlineModalTab('page')" class="flex-1 pb-2 text-xs font-semibold border-b-2 border-transparent text-gr-muted">Ler Página / Link</button>
+      </div>
+
       <div class="p-4 overflow-y-auto space-y-3 text-xs flex-1">
-        <div class="bg-gr-bg p-3 rounded-2xl border border-gr-border space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <label class="font-bold text-gr-brown flex items-center gap-1.5">
-              <i data-lucide="globe" class="w-3.5 h-3.5 text-gr-teal"></i>
-              <span>Onde pesquisar?</span>
-            </label>
-            <select id="amazonSearchLangSelect" class="bg-teal-50 border border-gr-teal/30 rounded-full px-2.5 py-1 text-[11px] font-bold text-gr-teal">
-              <option value="pt" selected>🇧🇷 Português</option>
-              <option value="en">🇺🇸 Inglês</option>
-              <option value="es">🇪🇸 Espanhol</option>
-              <option value="fr">🇫🇷 Francês</option>
-              <option value="">🌐 Todos idiomas</option>
-            </select>
+        <!-- ABA 1: PESQUISA VIA APIS -->
+        <div id="onlineSearchPanel" class="space-y-3">
+          <div class="bg-gr-bg p-3 rounded-2xl border border-gr-border space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="font-bold text-gr-brown flex items-center gap-1.5">
+                <i data-lucide="globe" class="w-3.5 h-3.5 text-gr-teal"></i>
+                <span>Onde pesquisar?</span>
+              </label>
+              <select id="amazonSearchLangSelect" class="bg-teal-50 border border-gr-teal/30 rounded-full px-2.5 py-1 text-[11px] font-bold text-gr-teal">
+                <option value="pt" selected>🇧🇷 Português</option>
+                <option value="en">🇺🇸 Inglês</option>
+                <option value="es">🇪🇸 Espanhol</option>
+                <option value="fr">🇫🇷 Francês</option>
+                <option value="">🌐 Todos idiomas</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" id="searchProviderGroup">
+              <button type="button" onclick="setAmazonSearchProvider('all')" data-amz-provider="all" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-bold bg-gr-teal text-white border border-gr-teal text-left flex items-center justify-between">
+                <span>Todas fontes</span>
+                <span class="text-[9px] opacity-85">★</span>
+              </button>
+              <button type="button" onclick="setAmazonSearchProvider('amazon')" data-amz-provider="amazon" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
+                Amazon BR
+              </button>
+              <button type="button" onclick="setAmazonSearchProvider('brasilapi')" data-amz-provider="brasilapi" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
+                BrasilAPI (CBL)
+              </button>
+              <button type="button" onclick="setAmazonSearchProvider('google')" data-amz-provider="google" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
+                Google Books
+              </button>
+              <button type="button" onclick="setAmazonSearchProvider('openlibrary')" data-amz-provider="openlibrary" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
+                Open Library
+              </button>
+            </div>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" id="searchProviderGroup">
-            <button type="button" onclick="setAmazonSearchProvider('all')" data-amz-provider="all" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-bold bg-gr-teal text-white border border-gr-teal text-left flex items-center justify-between">
-              <span>Todas fontes</span>
-              <span class="text-[9px] opacity-85">★</span>
-            </button>
-            <button type="button" onclick="setAmazonSearchProvider('amazon')" data-amz-provider="amazon" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
-              Amazon BR
-            </button>
-            <button type="button" onclick="setAmazonSearchProvider('brasilapi')" data-amz-provider="brasilapi" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
-              BrasilAPI (CBL)
-            </button>
-            <button type="button" onclick="setAmazonSearchProvider('google')" data-amz-provider="google" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
-              Google Books
-            </button>
-            <button type="button" onclick="setAmazonSearchProvider('openlibrary')" data-amz-provider="openlibrary" class="amz-provider-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-white text-gr-brown border border-gr-border text-left">
-              Open Library
-            </button>
+
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">Título (ou parte)</label>
+                <input type="text" id="amazonSearchTitleInput" placeholder="Ex: contos" onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="w-full bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">Autor(a)</label>
+                <input type="text" id="amazonSearchAuthorInput" placeholder="Ex: tolkien" onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="w-full bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">ISBN ou Link (Amazon / Goodreads / LibraryThing)</label>
+              <div class="flex gap-1.5">
+                <input type="text" id="amazonSearchIsbnInput" placeholder="Ex: 9788595084742 ou URL da página..." onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="flex-1 bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
+                <button type="button" onclick="startIsbnBarcodeScanner()" class="bg-gr-bg hover:bg-gr-tag border border-gr-border text-gr-brown px-2.5 py-2 rounded-xl flex items-center justify-center shrink-0" title="Ler código de barras pela câmera">
+                  <i data-lucide="scan-barcode" class="w-4 h-4 text-gr-teal"></i>
+                </button>
+                <button type="button" onclick="runAmazonOnlineSearch()" class="bg-gr-teal hover:bg-gr-tealHover text-white font-bold px-3.5 py-2 rounded-xl shrink-0">Pesquisar</button>
+              </div>
+            </div>
+
+            <div id="amazonDirectLinkBanner" class="hidden bg-amber-50/90 border border-amber-300 rounded-xl p-2.5 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-amber-900 font-medium">Conferir edição direto no site da Amazon Brasil:</span>
+              <a id="amazonDirectSearchAnchor" href="https://www.amazon.com.br" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-800 text-white font-bold text-[11px] flex items-center gap-1">
+                <span>Abrir Amazon</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+          </div>
+
+          <div id="isbnScannerContainer" class="hidden bg-black rounded-2xl overflow-hidden relative">
+            <video id="isbnScannerVideo" class="w-full h-44 object-cover"></video>
+            <button type="button" onclick="stopIsbnBarcodeScanner()" class="absolute top-2 right-2 bg-white/90 text-gr-brown text-[11px] font-bold px-2.5 py-1 rounded-full">Fechar câmera</button>
+            <div class="bg-black/75 text-white text-[11px] text-center py-1.5">Aponte a câmera para o código de barras ISBN do livro</div>
           </div>
         </div>
 
-        <div class="space-y-2">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">Título (ou parte)</label>
-              <input type="text" id="amazonSearchTitleInput" placeholder="Ex: contos" onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="w-full bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
+        <!-- ABA 2: LER PÁGINA DO GOODREADS, AMAZON OU LIBRARYTHING -->
+        <div id="onlinePageImportPanel" class="hidden space-y-3">
+          <div class="bg-teal-50/70 border border-gr-teal/25 rounded-2xl p-3 space-y-1.5">
+            <div class="font-bold text-gr-brown flex items-center gap-1.5">
+              <i data-lucide="link-2" class="w-3.5 h-3.5 text-gr-teal"></i>
+              <span>Importar direto da página do livro</span>
             </div>
-            <div>
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">Autor(a)</label>
-              <input type="text" id="amazonSearchAuthorInput" placeholder="Ex: tolkien" onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="w-full bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
-            </div>
+            <p class="text-[11px] text-gr-muted leading-relaxed">
+              Funciona com <strong>Goodreads</strong>, <strong>Amazon</strong> e <strong>LibraryThing</strong>. Cole o link abaixo para tentar ler automaticamente, ou cole o código HTML / texto copiado da página.
+            </p>
           </div>
 
           <div>
-            <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">ISBN ou Link da Amazon (opcional)</label>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted mb-1">Link (URL) da página do livro</label>
             <div class="flex gap-1.5">
-              <input type="text" id="amazonSearchIsbnInput" placeholder="Ex: 9788595084742 ou URL amazon.com.br..." onkeydown="if(event.key==='Enter'){event.preventDefault();runAmazonOnlineSearch();}" class="flex-1 bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
-              <button type="button" onclick="startIsbnBarcodeScanner()" class="bg-gr-bg hover:bg-gr-tag border border-gr-border text-gr-brown px-2.5 py-2 rounded-xl flex items-center justify-center shrink-0" title="Ler código de barras pela câmera">
-                <i data-lucide="scan-barcode" class="w-4 h-4 text-gr-teal"></i>
-              </button>
-              <button type="button" onclick="runAmazonOnlineSearch()" class="bg-gr-teal hover:bg-gr-tealHover text-white font-bold px-3.5 py-2 rounded-xl shrink-0">Pesquisar</button>
+              <input type="url" id="pageImportUrlInput" placeholder="https://www.goodreads.com/book/show/... ou amazon.com.br/..." onkeydown="if(event.key==='Enter'){event.preventDefault();runPageUrlImport();}" class="flex-1 bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-xs text-gr-text focus:outline-none focus:border-gr-teal" />
+              <button type="button" onclick="runPageUrlImport()" class="bg-gr-teal hover:bg-gr-tealHover text-white font-bold px-3.5 py-2 rounded-xl shrink-0">Ler Link</button>
             </div>
           </div>
 
-          <div id="amazonDirectLinkBanner" class="hidden bg-amber-50/90 border border-amber-300 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <span class="text-[11px] text-amber-900 font-medium">Conferir edição direto no site da Amazon Brasil:</span>
-            <a id="amazonDirectSearchAnchor" href="https://www.amazon.com.br" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-800 text-white font-bold text-[11px] flex items-center gap-1">
-              <span>Abrir Amazon</span>
-              <i data-lucide="external-link" class="w-3 h-3"></i>
-            </a>
-          </div>
-        </div>
+          <div id="pageImportStatusBox" class="hidden rounded-xl px-3 py-2 text-[11px] border"></div>
 
-        <div id="isbnScannerContainer" class="hidden bg-black rounded-2xl overflow-hidden relative">
-          <video id="isbnScannerVideo" class="w-full h-44 object-cover"></video>
-          <button type="button" onclick="stopIsbnBarcodeScanner()" class="absolute top-2 right-2 bg-white/90 text-gr-brown text-[11px] font-bold px-2.5 py-1 rounded-full">Fechar câmera</button>
-          <div class="bg-black/75 text-white text-[11px] text-center py-1.5">Aponte a câmera para o código de barras ISBN do livro</div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-gr-muted">Ou cole o HTML, texto da página ou dados do Bookmarklet</label>
+              <button type="button" onclick="document.getElementById('pageImportContentInput').value=''" class="text-[10px] font-semibold text-gr-muted hover:text-gr-brown">Limpar</button>
+            </div>
+            <textarea id="pageImportContentInput" rows="4" placeholder="Cole aqui o código-fonte HTML (Ctrl+U → Ctrl+A → Ctrl+C), o texto selecionado da página ou o JSON copiado pelo bookmarklet..." class="w-full bg-gr-bg rounded-xl border border-gr-border px-3 py-2 text-[11px] font-mono text-gr-text focus:outline-none focus:border-gr-teal"></textarea>
+            <button type="button" onclick="runPageContentParse()" class="w-full py-2 rounded-xl bg-gr-brown hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Extrair Dados da Página</span>
+            </button>
+          </div>
+
+          <details class="bg-gr-bg rounded-2xl border border-gr-border p-3">
+            <summary class="font-bold text-gr-brown cursor-pointer select-none flex items-center justify-between">
+              <span>Dica rápida: Atalho (Bookmarklet) 1-clique</span>
+              <span class="text-[10px] text-gr-teal">Recomendado no PC</span>
+            </summary>
+            <div class="mt-2 space-y-2 text-[11px] text-gr-muted leading-relaxed">
+              <p>Se a Amazon ou o Goodreads bloquearem a leitura automática do link, você pode copiar o atalho abaixo e salvar como favorito no navegador. Quando estiver na página do livro, clique nele e depois cole aqui.</p>
+              <button type="button" onclick="copyPageExtractorBookmarklet()" class="px-3 py-1.5 rounded-xl bg-white border border-gr-border text-gr-brown font-bold text-[11px] hover:bg-gr-tag flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5 text-gr-teal"></i>
+                <span>Copiar código do Bookmarklet</span>
+              </button>
+              <p class="text-[10px]"><strong>Alternativa simples:</strong> na página do livro, pressione <code>Ctrl+U</code> (ver código-fonte), <code>Ctrl+A</code>, <code>Ctrl+C</code> e cole na caixa acima.</p>
+            </div>
+          </details>
         </div>
 
         <div id="amazonSearchResultsBox" class="space-y-2 max-h-56 overflow-y-auto"></div>
@@ -397,6 +455,7 @@ export function getBookModalsHtml() {
             <label class="flex items-center gap-1.5"><input type="checkbox" id="impFieldFormat" checked /> <span>Formato</span></label>
             <label class="flex items-center gap-1.5"><input type="checkbox" id="impFieldPublisher" checked /> <span>Editora</span></label>
             <label class="flex items-center gap-1.5"><input type="checkbox" id="impFieldNotes" checked /> <span>Sinopse</span></label>
+            <label id="impFieldSeriesRow" class="hidden flex items-center gap-1.5 col-span-2"><input type="checkbox" id="impFieldSeries" checked /> <span id="lblImpSeries">Série</span></label>
           </div>
         </div>
       </div>

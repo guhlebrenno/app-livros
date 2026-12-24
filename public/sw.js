@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meus-livros-v4';
+const CACHE_NAME = 'meus-livros-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -14,6 +14,7 @@ const ASSETS_TO_CACHE = [
   '/js/services/firebase-auth.js',
   '/js/services/firebase-cloud.js',
   '/js/services/google-drive.js',
+  '/js/services/page-importer.js',
   '/js/services/book-search.js',
   '/js/features/library-view.js',
   '/js/features/filters-taxonomy.js',
